@@ -27,6 +27,14 @@ out/
 build
 dist
 
+# Backup de repositório Git antigo
+apps/api/git-backup/
+
+# Arquivos temporários de diagnóstico
+tsc-error.log
+tsc-errors.txt
+tsc-errors2.txt
+
 
 # Debug
 npm-debug.log*

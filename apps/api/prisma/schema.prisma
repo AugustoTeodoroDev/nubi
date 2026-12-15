@@ -1,0 +1,359 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+  STORE
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  PENDING
+  QUOTED
+  LABEL_PURCHASED
+  LABEL_GENERATED
+  POSTED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum ShippingProvider {
+  CORREIOS
+  MELHOR_ENVIO
+  KANGU
+  OTHER
+}
+
+enum AffiliateProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  EXPIRED
+}
+
+enum PaymentMethod {
+  PIX
+  CASH
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id String @id @default(cuid())
+
+  authProvider String
+  authUserId   String
+
+  username  String  @unique
+  name      String
+  email     String? @unique
+  cellphone String? @unique
+
+  role   Role    @default(USER)
+  active Boolean @default(true)
+
+  orders    Order[]
+  favorites Favorite[]
+
+  birthday DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([authProvider, authUserId])
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  sku         String? @unique
+
+  status ProductStatus @default(ACTIVE)
+
+  price Decimal @db.Decimal(10, 2)
+  stock Int     @default(0)
+
+  weight Decimal? @db.Decimal(8, 3)
+  height Decimal? @db.Decimal(8, 2)
+  width  Decimal? @db.Decimal(8, 2)
+  length Decimal? @db.Decimal(8, 2)
+
+  media      ProductMedia[]
+  orderItems OrderItem[]
+  favorites  Favorite[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Favorite {
+  id String @id @default(cuid())
+
+  userId    String
+  productId String
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+model ProductMedia {
+  id          String           @id @default(cuid())
+  url         String
+  storagePath String           @unique
+  mediaType   MediaType
+  mimeType    String
+  sizeBytes   Int
+  altText     String?
+  position    Int              @default(0)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, position])
+}
+
+
+model Order {
+  id String @id @default(cuid())
+
+  status   OrderStatus @default(PENDING)
+  subtotal Decimal     @db.Decimal(10, 2)
+  discount Decimal     @default(0) @db.Decimal(10, 2)
+  total    Decimal     @db.Decimal(10, 2)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  items     OrderItem[]
+  payments  Payment[]
+  shipments Shipment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrderItem {
+  id String @id @default(cuid())
+
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  total     Decimal @db.Decimal(10, 2)
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+}
+
+model Shipment {
+  id String @id @default(cuid())
+
+  status ShipmentStatus @default(PENDING)
+
+  provider     ShippingProvider
+  externalId   String?
+  trackingCode String?          @unique
+
+  serviceName String?
+  serviceCode String?
+
+  shippingCost Decimal @db.Decimal(10, 2)
+
+  labelUrl         String?
+  labelStoragePath String?
+
+  originAddress      Json
+  destinationAddress Json
+
+  weight Decimal? @db.Decimal(10, 3)
+  height Decimal? @db.Decimal(10, 2)
+  width  Decimal? @db.Decimal(10, 2)
+  length Decimal? @db.Decimal(10, 2)
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  trackingEvents ShipmentTrackingEvent[]
+
+  postedAt    DateTime?
+  deliveredAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+  @@index([externalId])
+}
+
+model ShipmentTrackingEvent {
+  id String @id @default(cuid())
+
+  status      ShipmentStatus
+  description String?
+  location    String?
+  occurredAt  DateTime
+
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([shipmentId, occurredAt])
+}
+
+model MelhorEnvioCredential {
+  id           String   @id
+  accessToken  String   @db.Text
+  refreshToken String   @db.Text
+  expiresAt    DateTime
+  updatedAt    DateTime @updatedAt
+}
+
+model ShippingOAuthState {
+  id        String   @id @default(cuid())
+  stateHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model AffiliateProduct {
+  id String @id @default(cuid())
+
+  name        String
+  description String? @db.Text
+
+  merchantName String
+  provider     String
+  externalId   String?
+
+  productUrl   String? @db.Text
+  affiliateUrl String  @db.Text
+  imageUrl     String? @db.Text
+
+  price         Decimal? @db.Decimal(10, 2)
+  originalPrice Decimal? @db.Decimal(10, 2)
+  currency      String   @default("BRL")
+
+  status AffiliateProductStatus @default(DRAFT)
+
+  priceUpdatedAt DateTime?
+  expiresAt      DateTime?
+
+  clicks AffiliateClick[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, externalId])
+  @@index([status, createdAt])
+  @@index([provider])
+}
+
+model AffiliateClick {
+  id String @id @default(cuid())
+
+  affiliateProductId String
+  affiliateProduct   AffiliateProduct @relation(fields: [affiliateProductId], references: [id], onDelete: Cascade)
+
+  source             String?
+  campaign           String?
+  referrer           String?          @db.Text
+
+  clickedAt          DateTime         @default(now())
+
+  @@index([affiliateProductId, clickedAt])
+}
+
+model Payment {
+  id String @id @default(cuid())
+
+  method PaymentMethod
+  status PaymentStatus @default(PENDING)
+
+  amount Decimal @db.Decimal(10, 2)
+
+  provider   String?
+  externalId String?
+
+  brCode       String?   @db.Text
+  brCodeBase64 String?   @db.Text
+  expiresAt    DateTime?
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([externalId])
+  @@index([orderId])
+}
+
+model CarouselItem {
+  id          String   @id @default(cuid())
+  url         String
+  storagePath String   @unique
+  mediaType   MediaType
+  mimeType    String
+  sizeBytes   Int
+  altText     String?
+  position    Int      @default(0)
+
+  linkUrl     String?
+  active      Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([position])
+}
