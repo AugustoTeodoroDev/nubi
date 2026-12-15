@@ -12,7 +12,7 @@
     "start:dev": "pnpm run dev",
     "start": "nest start",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main.js",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "prisma generate && jest",
     "test:watch": "prisma generate && jest --watch",
