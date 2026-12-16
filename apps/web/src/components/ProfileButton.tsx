@@ -7,11 +7,7 @@ import Link from "next/link";
 export default function ProfileButton() {
   const { user, isLoaded } = useUser();
 
-  if (!isLoaded) {
-    return <div className="size-10 rounded-full bg-muted animate-pulse" />;
-  }
-
-  if (!user) return null;
+  if (!isLoaded || !user) return null;
 
   return (
     <Link

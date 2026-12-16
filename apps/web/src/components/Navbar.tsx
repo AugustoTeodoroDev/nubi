@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Shield, ShoppingCart } from "lucide-react";
 import { Button } from "./ui/button";
-import { Show, SignInButton } from "@clerk/nextjs";
-import ProfileButton from "./ProfileButton";
+import AuthControls from "./AuthControls";
 
 export default function Navbar() {
   return (
@@ -33,15 +32,7 @@ export default function Navbar() {
           <Shield />
         </Button>
 
-        <Show when="signed-out">
-          <SignInButton mode="modal">
-            <Button variant="outline">Login</Button>
-          </SignInButton>
-        </Show>
-
-        <Show when="signed-in">
-          <ProfileButton />
-        </Show>
+        <AuthControls />
       </div>
     </nav>
   );
