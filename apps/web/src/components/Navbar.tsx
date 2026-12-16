@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Shield, ShoppingCart } from "lucide-react";
 import { Button } from "./ui/button";
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
-import { Suspense } from "react";
+import { Show, SignInButton } from "@clerk/nextjs";
+import ProfileButton from "./ProfileButton";
 
 export default function Navbar() {
   return (
     <nav className="p-4 flex justify-between border-b border-black items-center">
-      <Link href={"/"} className="font-bold text-xl">
+      <Link href="/" className="font-bold text-xl">
         Nubi
       </Link>
+
       <Button
         nativeButton={false}
         render={<Link href="/products" />}
@@ -17,11 +18,12 @@ export default function Navbar() {
       >
         Produtos
       </Button>
+
       <div className="flex gap-4 items-center">
-        <Button variant={"outline"}>
-          {/* Abre Modal Do Carrinho */}
+        <Button variant="outline">
           <ShoppingCart />
         </Button>
+
         <Button
           aria-label="Administração"
           nativeButton={false}
@@ -30,26 +32,16 @@ export default function Navbar() {
         >
           <Shield />
         </Button>
-        <Suspense
-          fallback={
-            <p className="p-2 shadow shadow-black font-bold">Carregando...</p>
-          }
-        >
-          <Show when={"signed-out"}>
-            <SignInButton mode="modal">
-              <Button variant={"outline"}>Login</Button>
-            </SignInButton>
-          </Show>
-        </Suspense>
-        <Suspense
-          fallback={
-            <p className="p-2 shadow shadow-black font-bold">Carregando...</p>
-          }
-        >
-          <Show when={"signed-in"}>
-            <UserButton />
-          </Show>
-        </Suspense>
+
+        <Show when="signed-out">
+          <SignInButton mode="modal">
+            <Button variant="outline">Login</Button>
+          </SignInButton>
+        </Show>
+
+        <Show when="signed-in">
+          <ProfileButton />
+        </Show>
       </div>
     </nav>
   );
