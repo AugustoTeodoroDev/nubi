@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import type { User } from '../../generated/prisma/client';
 
 import { ClerkAuthGuard } from '../clerk/clerk-auth.guard';
 import { Roles } from '../clerk/roles.decorator';
@@ -14,6 +24,15 @@ export class UsersController {
   @Post()
   create(@Body() dto: CreateUserDto) {
     return this.usersService.create(dto);
+  }
+
+  @Get('me')
+  @UseGuards(ClerkAuthGuard)
+  getCurrentUser(@Req() request: Request & { user: User }) {
+    return {
+      id: request.user.id,
+      role: request.user.role,
+    };
   }
 
   @Get()

@@ -38,18 +38,18 @@ HTTP → Controller → Guard/DTO → Service → Prisma ou integração externa
 Todas as rotas abaixo usam o prefixo `/api`, exceto o callback OAuth do Melhor
 Envio, que é `/shipping/melhor-envio/callback`.
 
-| Recurso                   | Rotas principais                                                                                                                                                       | Acesso / finalidade                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Catálogo                  | `GET /api/products/actives`, `GET /api/products/:id`                                                                                                                   | Público; catálogo ativo e disponível                                 |
-| Inventário                | `GET /api/products/all`                                                                                                                                                | Requer sessão Clerk; inclui catálogo inativo/sem estoque             |
-| Administração de produtos | `POST /api/products`, `PATCH /api/products/:id`, `POST /api/products/:id/images`, `PATCH /api/products/:id/images/reorder`, `DELETE /api/products/:id/images/:mediaId` | Requer sessão Clerk e papel `ADMIN`                                  |
-| Pedidos                   | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `PATCH /api/orders/:id`, `DELETE /api/orders/:id`                                                        | Sessão Clerk; cada pessoa acessa os próprios pedidos                 |
-| Favoritos                 | `GET /api/favorites`, `GET /api/favorites/:productId`, `POST /api/favorites/:productId`, `DELETE /api/favorites/:productId`                                            | Sessão Clerk; dados isolados por usuário                             |
-| Usuários                  | `POST /api/users`, `GET /api/users`                                                                                                                                    | Cadastro público; listagem exige papel `ADMIN`                       |
-| Pagamentos                | `POST /api/asaas/payment`, `GET /api/asaas/payment/:orderId`, `POST /api/asaas/webhook`                                                                                | Clerk para operações do cliente; token compartilhado para webhook    |
-| Frete                     | `POST /api/shipping/quote`                                                                                                                                             | Público; calcula cotação usando dados do produto carregados pela API |
-| Melhor Envio              | `POST /api/shipping/melhor-envio/authorize`, `GET /shipping/melhor-envio/callback`, `GET /api/shipping/melhor-envio/status`                                            | Autorização exige `ADMIN`; callback vem do provedor                  |
-| Carrossel                 | `GET /api/carousel`, `POST /api/carousel`, `PUT /api/carousel`, `DELETE /api/carousel/:id`                                                                             | Consulta pública; alterações exigem `ADMIN`                          |
+| Recurso                   | Rotas principais                                                                                                                                                       | Acesso / finalidade                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Catálogo                  | `GET /api/products/actives`, `GET /api/products/:id`                                                                                                                   | Público; catálogo ativo e disponível                                               |
+| Inventário                | `GET /api/products/all`                                                                                                                                                | Requer sessão Clerk e papel `ADMIN`; inclui catálogo inativo/sem estoque           |
+| Administração de produtos | `POST /api/products`, `PATCH /api/products/:id`, `POST /api/products/:id/images`, `PATCH /api/products/:id/images/reorder`, `DELETE /api/products/:id/images/:mediaId` | Requer sessão Clerk e papel `ADMIN`                                                |
+| Pedidos                   | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `PATCH /api/orders/:id`, `DELETE /api/orders/:id`                                                        | Sessão Clerk; cada pessoa acessa os próprios pedidos                               |
+| Favoritos                 | `GET /api/favorites`, `GET /api/favorites/:productId`, `POST /api/favorites/:productId`, `DELETE /api/favorites/:productId`                                            | Sessão Clerk; dados isolados por usuário                                           |
+| Usuários                  | `POST /api/users`, `GET /api/users/me`, `GET /api/users`                                                                                                               | Cadastro público; `/me` retorna ID e papel da sessão; listagem exige papel `ADMIN` |
+| Pagamentos                | `POST /api/asaas/payment`, `GET /api/asaas/payment/:orderId`, `POST /api/asaas/webhook`                                                                                | Clerk para operações do cliente; token compartilhado para webhook                  |
+| Frete                     | `POST /api/shipping/quote`                                                                                                                                             | Público; calcula cotação usando dados do produto carregados pela API               |
+| Melhor Envio              | `POST /api/shipping/melhor-envio/authorize`, `GET /shipping/melhor-envio/callback`, `GET /api/shipping/melhor-envio/status`                                            | Autorização exige `ADMIN`; callback vem do provedor                                |
+| Carrossel                 | `GET /api/carousel`, `POST /api/carousel`, `PUT /api/carousel`, `DELETE /api/carousel/:id`                                                                             | Consulta pública; alterações exigem `ADMIN`                                        |
 
 Pedidos são calculados no servidor com os preços atuais do catálogo. O estoque
 é reservado em transação; somente pedidos pendentes podem ser editados ou
@@ -72,6 +72,33 @@ administrativas usam o campo `role=ADMIN` no usuário da base da API; os
 metadados do usuário no Clerk não concedem permissão administrativa. O modo
 `DEV_AUTH_BYPASS` só pode ser usado fora de produção e não substitui
 autenticação no deploy.
+
+### Promover o primeiro administrador
+
+Não existe uma rota pública para atribuir papéis. Para bootstrap inicial,
+cadastre primeiro a conta pela aplicação e confirme a identidade no Clerk.
+Depois, acesse o PostgreSQL por um canal administrativo protegido e promova
+somente o registro cujo `authUserId` corresponde ao ID Clerk confirmado:
+
+```sql
+BEGIN;
+
+UPDATE "User"
+SET role = 'ADMIN'
+WHERE "authProvider" = 'clerk'
+  AND "authUserId" = '<CLERK_USER_ID_CONFIRMADO>'
+  AND active = true
+  AND role = 'USER'
+RETURNING id, username, role;
+
+-- Confirme que exatamente um registro esperado foi retornado.
+-- COMMIT somente após a conferência; caso contrário, ROLLBACK.
+```
+
+Faça isso com acesso ao banco restrito e não inclua o ID real em código
+versionado, logs ou documentação. A promoção de administradores adicionais
+deve seguir o mesmo procedimento auditável; não altere o papel baseado apenas
+em um e-mail recebido sem confirmar a conta Clerk vinculada.
 
 ## Configuração
 

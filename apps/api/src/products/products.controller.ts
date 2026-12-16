@@ -29,7 +29,8 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get('all')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   findAll(@Query() query: ListProductsQueryDto) {
     return this.productsService.findAll(query);
   }

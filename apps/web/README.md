@@ -22,6 +22,8 @@ As páginas ficam em `src/app`:
 
 As páginas `/admin/sells`, `/admin/users` e parte das páginas de integrações
 e configurações ainda estão em desenvolvimento ou exibem conteúdo provisório.
+O layout administrativo verifica a sessão e consulta o papel do usuário à API;
+quem não tiver `role=ADMIN` no banco é redirecionado para a página inicial.
 Uma página existir no front não significa que o fluxo administrativo esteja
 completo.
 
