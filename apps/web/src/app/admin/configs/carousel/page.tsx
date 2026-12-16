@@ -1,11 +1,14 @@
+
+import { Suspense } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getCarouselItems } from "@/lib/api/carousel";
 import { MediaType } from "@/lib/types/carousel/MediaType";
 import { Preview } from "./components/Preview";
 
-export default async function CarouselConfig() {
+async function CarouselConfigContent() {
   const items = await getCarouselItems();
+
   const previewItems: MediaType[] = items.map(
     ({ id, url, type, altText }) => ({
       id,
@@ -14,6 +17,7 @@ export default async function CarouselConfig() {
       altText: altText ?? "",
     }),
   );
+
   return (
     <main className="p-4">
       <section className="flex justify-center">
@@ -22,14 +26,30 @@ export default async function CarouselConfig() {
           <Preview items={previewItems} />
         </div>
       </section>
+
       <div>
         <Label>Tamanho:</Label>
         <Input placeholder="10cm" />
       </div>
+
       <div>
         <p>Adicionar mídias</p>
         <Input />
       </div>
     </main>
+  );
+}
+
+export default function CarouselConfig() {
+  return (
+    <Suspense
+      fallback={
+        <main className="p-4">
+          <p>Carregando configuração do carrossel...</p>
+        </main>
+      }
+    >
+      <CarouselConfigContent />
+    </Suspense>
   );
 }
