@@ -14,6 +14,8 @@ import { CarouselService } from './carousel.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { UpdateCarouselDto } from './dto/update-carousel.dto';
 import { ClerkAuthGuard } from '../clerk/clerk-auth.guard';
+import { Roles } from '../clerk/roles.decorator';
+import { RolesGuard } from '../clerk/roles.guard';
 
 @Controller('carousel')
 export class CarouselController {
@@ -25,7 +27,8 @@ export class CarouselController {
   }
 
   @Post()
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @UseInterceptors(
     FilesInterceptor('files', 10, {
       limits: { fileSize: 50 * 1024 * 1024 },
@@ -36,13 +39,15 @@ export class CarouselController {
   }
 
   @Put()
-  @UseGuards(/* ... */)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   reorder(@Body() dto: UpdateCarouselDto) {
     return this.service.update(dto);
   }
 
   @Delete(':id')
-  @UseGuards(/* ... */)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   remove(@Param('id') id: string) {
     return this.service.remove(id);
   }

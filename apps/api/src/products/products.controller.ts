@@ -19,6 +19,8 @@ import { ReorderMediaDto } from './dto/reorder-media.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
 import { ClerkAuthGuard } from '../clerk/clerk-auth.guard';
+import { Roles } from '../clerk/roles.decorator';
+import { RolesGuard } from '../clerk/roles.guard';
 
 const MAX_UPLOAD_SIZE = 50 * 1024 * 1024;
 
@@ -43,19 +45,22 @@ export class ProductsController {
   }
 
   @Post()
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   create(@Body() dto: CreateProductDto) {
     return this.productsService.create(dto);
   }
 
   @Patch(':id')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.productsService.update(id, dto);
   }
 
   @Post(':id/images')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE },
@@ -83,13 +88,15 @@ export class ProductsController {
   }
 
   @Patch(':id/images/reorder')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   reorderImages(@Param('id') id: string, @Body() dto: ReorderMediaDto) {
     return this.productsService.reorderMedia(id, dto);
   }
 
   @Delete(':id/images/:mediaId')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   deleteMedia(@Param('id') id: string, @Param('mediaId') mediaId: string) {
     return this.productsService.deleteMedia(id, mediaId);
   }

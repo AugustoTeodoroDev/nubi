@@ -1,47 +1,91 @@
 # Nubi
 
-Marketplace monorepo with a Next.js web app and a NestJS API.
+Marketplace monorepo com uma aplicação web em Next.js e uma API em NestJS.
+O catálogo e as operações de cliente/admin são separados em dois aplicativos
+que compartilham o mesmo workspace pnpm.
 
-## Requirements
+## Aplicativos
 
-- Node.js 24 or later
+| Caminho                            | Responsabilidade                                                      | Tecnologias principais     |
+| ---------------------------------- | --------------------------------------------------------------------- | -------------------------- |
+| [`apps/web`](./apps/web/README.md) | Loja, páginas de conta e painel administrativo                        | Next.js, React, Clerk      |
+| [`apps/api`](./apps/api/README.md) | API, autenticação/autorização, regras de negócio, banco e integrações | NestJS, Prisma, PostgreSQL |
+
+O deploy atual usa Vercel para o front-end e Render para a API. Os serviços
+comunicam-se por HTTP; configure a URL pública da API nas variáveis do front e
+a origem pública do site na API.
+
+## Requisitos
+
+- Node.js 24 ou superior
 - pnpm 11
-- PostgreSQL for the API
+- PostgreSQL
+- Credenciais de Clerk para autenticação
 
-## Setup
+Integrações como Supabase Storage, Asaas e Melhor Envio também precisam de
+credenciais próprias quando os recursos correspondentes forem usados. Veja
+os exemplos de ambiente e os guias de cada aplicação.
+
+## Instalação e execução local
+
+Na raiz do repositório:
 
 ```bash
 pnpm install
 ```
 
-Configure `apps/api/.env` using `apps/api/.env.example` as a reference. Apply
-the current Prisma migration to the configured database:
+Configure os arquivos de ambiente usando os modelos:
+
+- API: `apps/api/.env.example` → `apps/api/.env`
+- Web: `apps/web/.env.example` → `apps/web/.env.local`
+
+Preencha valores locais válidos — os modelos contêm apenas marcadores. Aplique
+as migrations Prisma no banco configurado:
 
 ```bash
 pnpm --filter api exec prisma migrate dev
 ```
 
-Administrative product reads and writes require a Clerk session and a Clerk
-user with `publicMetadata.role="ADMIN"`. Configure a Supabase Storage bucket
-and its server-only service-role key to enable product media uploads. See
-[the API README](./apps/api/README.md) for details.
-
-Start the applications in separate terminals:
+Inicie os aplicativos em terminais separados:
 
 ```bash
 pnpm --filter api start:dev
 pnpm --filter web dev
 ```
 
-The web app defaults to the API at `http://localhost:3001`. Configure
-`API_URL` for server-side requests and `NEXT_PUBLIC_API_URL` for browser-side
-product creation and media uploads.
-Copy `apps/web/.env.example` to `apps/web/.env.local` and configure the Clerk
-keys for the web app. Assign `publicMetadata.role="ADMIN"` to authorized
-administrators in the Clerk Dashboard.
+Por padrão, a API atende em `http://localhost:3001` e o site em
+`http://localhost:3000`. As variáveis de URL para conectar os dois serviços
+estão descritas em [`apps/web/README.md`](./apps/web/README.md) e
+[`apps/api/README.md`](./apps/api/README.md).
 
-## Current scope
+## Segurança e ambientes
 
-The API and web app support the product catalog, Clerk-authorized product
-administration, and Supabase-backed product media. Sales and user management
-are not implemented yet.
+- As chaves privadas de Clerk, Asaas, Supabase e Melhor Envio ficam apenas no
+  ambiente da API; não as publique no front-end nem no repositório.
+- Para autorizar administradores, configure `role=ADMIN` no registro da
+  pessoa no banco da API. Metadados do Clerk não concedem papel administrativo.
+- A autenticação de cliente usa Clerk. As rotas de conta e pedidos exigem
+  sessão; as operações administrativas também verificam o papel exigido.
+- Em produção, configure os segredos e origens no painel dos serviços
+  (Vercel/Render), não em arquivos versionados.
+
+## Comandos do workspace
+
+```bash
+pnpm dev           # inicia os aplicativos com Turborepo
+pnpm build         # compila os aplicativos
+pnpm lint          # executa os linters configurados
+pnpm check-types   # verifica os tipos
+```
+
+Cada aplicação tem comandos próprios de build, lint, testes e tipos; consulte
+seu README para detalhes.
+
+## Estado do produto
+
+A API implementa catálogo, usuários, pedidos, favoritos, pagamentos Asaas,
+cotações/integração Melhor Envio e carrossel. O site já contém páginas de
+catálogo, detalhes, perfil, favoritos, pedidos e painel administrativo; algumas
+áreas administrativas, como vendas e gestão de usuários, ainda são placeholders
+em desenvolvimento. Os READMEs dos aplicativos descrevem esse escopo com mais
+detalhes.

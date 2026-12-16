@@ -11,6 +11,8 @@ import {
 import { CalculateShippingDto } from './dto/calculate-shipping.dto';
 import { ShippingService } from './shipping.service';
 import { ClerkAuthGuard } from '../clerk/clerk-auth.guard';
+import { Roles } from '../clerk/roles.decorator';
+import { RolesGuard } from '../clerk/roles.guard';
 
 @Controller('shipping')
 export class ShippingController {
@@ -22,7 +24,8 @@ export class ShippingController {
   }
 
   @Post('melhor-envio/authorize')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   createAuthorizationUrl() {
     return this.shippingService.createAuthorizationUrl();
   }

@@ -124,15 +124,9 @@ export class UsersService {
         where,
         select: {
           id: true,
-          username: true,
-          name: true,
-          email: true,
-          cellphone: true,
           role: true,
           active: true,
-          birthday: true,
           createdAt: true,
-          updatedAt: true,
         },
         orderBy: {
           createdAt: 'desc',

@@ -18,7 +18,9 @@ export class ClerkAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<Request & { user?: User }>();
+    const req = context
+      .switchToHttp()
+      .getRequest<Request & { user?: User; authUserId?: string }>();
 
     if (
       this.config.get('NODE_ENV', { infer: true }) !== 'production' &&
@@ -26,10 +28,12 @@ export class ClerkAuthGuard implements CanActivate {
     ) {
       req.user = {
         id: 'dev-admin',
+        authUserId: 'dev-admin',
         role: 'ADMIN',
         active: true,
         name: 'Dev Admin',
       } as User;
+      req.authUserId = req.user.authUserId;
       return true;
     }
 
@@ -39,6 +43,7 @@ export class ClerkAuthGuard implements CanActivate {
     }
 
     req.user = await this.clerk.authenticate(token);
+    req.authUserId = req.user.authUserId;
     return true;
   }
 }

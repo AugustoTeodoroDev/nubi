@@ -14,6 +14,7 @@ const configSchema = z.object({
   CLERK_SECRET_KEY: z.string().min(1),
   CLERK_AUTHORIZED_PARTIES: z.string().optional(),
   ASAAS_API_KEY: z.string().min(1),
+  ASAAS_WEBHOOK_TOKEN: z.string().min(1),
   ASAAS_BASE_URL: z.string().url().optional(),
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),

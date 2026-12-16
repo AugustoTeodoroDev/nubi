@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ConflictException,
   InternalServerErrorException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AsaasHttpClient } from './asaas.http.client';
@@ -10,7 +12,7 @@ import { CreateAsaasPaymentDto } from './dto/create-as-payment.dto';
 import { AsaasWebhookDto } from './dto/asaas-webhook.dto';
 import { Prisma, PaymentStatus } from '../../generated/prisma/client';
 
-const ASAAS_STATUS_MAP: Record<string, string> = {
+const ASAAS_STATUS_MAP: Record<string, PaymentStatus> = {
   PENDING: 'PENDING',
   RECEIVED: 'PAID',
   CONFIRMED: 'PAID',
@@ -26,12 +28,13 @@ export class AsaasService {
     private readonly asaasClient: AsaasHttpClient,
   ) {}
 
-  async createPixPayment(
-    dto: CreateAsaasPaymentDto,
-    authUserId: string,
-  ) {
+  async createPixPayment(dto: CreateAsaasPaymentDto, userId: string) {
+    if (!userId) {
+      throw new UnauthorizedException('Usuário autenticado inválido.');
+    }
+
     const order = await this.prisma.order.findFirst({
-      where: { id: dto.orderId, userId: authUserId },
+      where: { id: dto.orderId, userId },
       include: { payments: true },
     });
 
@@ -62,9 +65,9 @@ export class AsaasService {
     try {
       asaasPayment = await this.asaasClient.createPayment({
         billingType: 'PIX',
-        value: dto.amount,
+        value: order.total.toNumber(),
         dueDate: dueDate.toISOString().split('T')[0],
-        description: dto.description ?? `Pedido ${order.id}`,
+        description: `Pedido ${order.id}`,
         externalReference: order.id,
       });
     } catch (error) {
@@ -76,24 +79,26 @@ export class AsaasService {
     return this.prisma.payment.create({
       data: {
         method: 'PIX',
-        status: this.mapAsaasStatus(asaasPayment.status) as PaymentStatus,
-        amount: new Prisma.Decimal(asaasPayment.value),
+        status: this.mapAsaasStatus(asaasPayment.status),
+        amount: order.total,
         provider: 'asaas',
         externalId: asaasPayment.id,
         brCode: asaasPayment.pixCopyAndPaste ?? null,
         brCodeBase64: asaasPayment.pixQrCodeBase64 ?? null,
-        expiresAt: asaasPayment.dueDate
-          ? new Date(asaasPayment.dueDate)
-          : null,
+        expiresAt: asaasPayment.dueDate ? new Date(asaasPayment.dueDate) : null,
         orderId: order.id,
       },
       include: { order: true },
     });
   }
 
-  async getPaymentByOrder(orderId: string, authUserId: string) {
+  async getPaymentByOrder(orderId: string, userId: string) {
+    if (!userId) {
+      throw new UnauthorizedException('Usuário autenticado inválido.');
+    }
+
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, userId: authUserId },
+      where: { id: orderId, userId },
       include: { payments: true },
     });
 
@@ -107,22 +112,12 @@ export class AsaasService {
   async processWebhook(dto: AsaasWebhookDto) {
     const externalReference = dto.payment.externalReference;
     if (!externalReference) {
-      throw new Error('Webhook sem externalReference.');
-    }
-
-    const order = await this.prisma.order.findUnique({
-      where: { id: externalReference },
-      include: { payments: true },
-    });
-
-    if (!order) {
-      throw new NotFoundException(
-        'Pedido vinculado ao webhook não encontrado.',
-      );
+      throw new BadRequestException('Webhook sem externalReference.');
     }
 
     const payment = await this.prisma.payment.findFirst({
-      where: { externalId: dto.payment.id },
+      where: { externalId: dto.payment.id, provider: 'asaas' },
+      include: { order: true },
     });
 
     if (!payment) {
@@ -131,39 +126,81 @@ export class AsaasService {
       );
     }
 
-    const newStatus = ASAAS_STATUS_MAP[dto.payment.status] ?? payment.status;
+    if (payment.orderId !== externalReference) {
+      throw new BadRequestException(
+        'O pagamento não pertence ao pedido informado.',
+      );
+    }
 
-    if (payment.status === newStatus) {
-      return { message: 'Status já está atualizado.' };
+    const providerAmount = new Prisma.Decimal(dto.payment.value);
+    if (
+      !providerAmount.equals(payment.amount) ||
+      !payment.amount.equals(payment.order.total)
+    ) {
+      throw new BadRequestException(
+        'O valor confirmado não corresponde ao pedido.',
+      );
+    }
+
+    const newStatus = ASAAS_STATUS_MAP[dto.payment.status];
+    if (!newStatus) {
+      throw new BadRequestException('Status de pagamento desconhecido.');
+    }
+
+    if (payment.status !== 'PENDING') {
+      return { message: 'O pagamento já foi finalizado.' };
+    }
+
+    if (
+      newStatus === 'PAID' &&
+      payment.order.status !== 'PENDING' &&
+      payment.order.status !== 'PAID'
+    ) {
+      throw new ConflictException(
+        'Não é possível confirmar o pagamento de um pedido cancelado.',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const updatedPayment = await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: newStatus as PaymentStatus },
+      const paymentUpdate = await tx.payment.updateMany({
+        where: { id: payment.id, status: 'PENDING' },
+        data: { status: newStatus },
       });
 
-      if (newStatus === 'PAID') {
-        await tx.order.update({
-          where: { id: order.id },
+      if (paymentUpdate.count !== 1) {
+        return { message: 'O pagamento já foi finalizado.' };
+      }
+
+      if (newStatus === 'PAID' && payment.order.status === 'PENDING') {
+        const orderUpdate = await tx.order.updateMany({
+          where: { id: payment.orderId, status: 'PENDING' },
           data: { status: 'PAID' },
         });
+        if (orderUpdate.count !== 1) {
+          throw new ConflictException(
+            'O pedido não está mais pendente para pagamento.',
+          );
+        }
       } else if (newStatus === 'CANCELLED' || newStatus === 'FAILED') {
-        await tx.order.update({
-          where: { id: order.id },
+        await tx.order.updateMany({
+          where: { id: payment.orderId, status: 'PENDING' },
           data: { status: 'CANCELLED' },
         });
       }
 
+      const updatedPayment = await tx.payment.findUniqueOrThrow({
+        where: { id: payment.id },
+      });
+
       return {
         payment: updatedPayment,
-        orderId: order.id,
+        orderId: payment.orderId,
         status: newStatus,
       };
     });
   }
 
   private mapAsaasStatus(status: string): PaymentStatus {
-    return (ASAAS_STATUS_MAP[status] ?? 'PENDING') as PaymentStatus;
+    return ASAAS_STATUS_MAP[status] ?? 'PENDING';
   }
 }
