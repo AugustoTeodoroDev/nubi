@@ -20,3 +20,4 @@ a signed-in Clerk session by default; the API grants catalog administration
 only to users with `publicMetadata.role="ADMIN"`. Configure
 `CLERK_SECRET_KEY` in the API too. In local development, the API permits
 unauthenticated catalog administration from loopback requests only.
+justo to upon
